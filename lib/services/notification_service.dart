@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +9,21 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../models/task_models.dart' hide Priority;
 import '../utils/minido_helpers.dart';
+// ─── Alert event (Layer A stream) ───────────────────────────────────────────
+
+class AlertEvent {
+  const AlertEvent({
+    required this.taskId,
+    required this.title,
+    required this.dueAt,
+  });
+  final String taskId;
+  final String title;
+  final DateTime dueAt;
+}
+
+// ─── NotificationService ─────────────────────────────────────────────────────
+
 // ─── Alert event (Layer A stream) ───────────────────────────────────────────
 
 class AlertEvent {
@@ -55,7 +69,9 @@ class NotificationService {
   /// scheduling (Layer B): Android, iOS, macOS (non-web only).
   bool get _supportsLayerB =>
       !kIsWeb &&
-      (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
 
   /// True on platforms where flutter_local_notifications can show foreground
   /// notifications at all (Layer A instant show): non-web only.
@@ -109,11 +125,12 @@ class NotificationService {
       if (ok == false) throw StateError('Plugin did not initialize.');
 
       // Create the high-importance channel on Android.
-      if (!kIsWeb && Platform.isAndroid) {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
         try {
           await _plugin
               .resolvePlatformSpecificImplementation<
-                AndroidFlutterLocalNotificationsPlugin>()
+                AndroidFlutterLocalNotificationsPlugin
+              >()
               ?.createNotificationChannel(
                 const AndroidNotificationChannel(
                   'minido_reminders',
@@ -188,7 +205,9 @@ class NotificationService {
     } catch (_) {}
 
     // Emit alert event so the UI can show a banner.
-    _alertController.add(AlertEvent(taskId: taskId, title: title, dueAt: dueAt));
+    _alertController.add(
+      AlertEvent(taskId: taskId, title: title, dueAt: dueAt),
+    );
   }
 
   Future<void> _showInstant(String taskId, String title) async {
@@ -213,6 +232,17 @@ class NotificationService {
     } catch (e) {
       debugPrint('Could not show instant notification: $e');
     }
+
+    // Sound + haptic feedback (best-effort on all platforms).
+    try {
+      SystemSound.play(SystemSoundType.alert);
+    } catch (_) {}
+    try {
+      HapticFeedback.heavyImpact();
+    } catch (_) {}
+
+    // Emit alert event so the UI can show a banner.
+    _alertController.add(AlertEvent(taskId: taskId, title: title, dueAt: dueAt));
   }
 
   // ── Sync tasks (Layer A + Layer B) ───────────────────────────────────────
@@ -243,24 +273,27 @@ class NotificationService {
     if (!_initialized) return false;
 
     try {
-      if (Platform.isAndroid) {
+      if (defaultTargetPlatform == TargetPlatform.android) {
         return await _plugin
                 .resolvePlatformSpecificImplementation<
-                  AndroidFlutterLocalNotificationsPlugin>()
+                  AndroidFlutterLocalNotificationsPlugin
+                >()
                 ?.requestNotificationsPermission() ??
             false;
       }
-      if (Platform.isIOS) {
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
         return await _plugin
                 .resolvePlatformSpecificImplementation<
-                  IOSFlutterLocalNotificationsPlugin>()
+                  IOSFlutterLocalNotificationsPlugin
+                >()
                 ?.requestPermissions(alert: true, badge: true, sound: true) ??
             false;
       }
-      if (Platform.isMacOS) {
+      if (defaultTargetPlatform == TargetPlatform.macOS) {
         return await _plugin
                 .resolvePlatformSpecificImplementation<
-                  MacOSFlutterLocalNotificationsPlugin>()
+                  MacOSFlutterLocalNotificationsPlugin
+                >()
                 ?.requestPermissions(alert: true, badge: true, sound: true) ??
             false;
       }
@@ -401,4 +434,11 @@ class NotificationService {
   }
 
   int _baseId(String taskId) => taskId.hashCode.abs() % 100000000;
+
+  /// Cancels the foreground watcher timer and cleans up resources.
+  void dispose() {
+    _watcherTimer?.cancel();
+    _watcherTimer = null;
+    _alertController.close();
+  }
 }

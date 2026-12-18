@@ -56,8 +56,8 @@ class NotificationService {
   bool get _supportsLayerB =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
-       defaultTargetPlatform == TargetPlatform.iOS ||
-       defaultTargetPlatform == TargetPlatform.macOS);
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
 
   /// True on platforms where flutter_local_notifications can show foreground
   /// notifications at all (Layer A instant show): non-web only.
@@ -409,4 +409,11 @@ class NotificationService {
   }
 
   int _baseId(String taskId) => taskId.hashCode.abs() % 100000000;
+
+  /// Cancels the foreground watcher timer and cleans up resources.
+  void dispose() {
+    _watcherTimer?.cancel();
+    _watcherTimer = null;
+    _alertController.close();
+  }
 }

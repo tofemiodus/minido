@@ -123,6 +123,7 @@ class _MinidoAppState extends State<MinidoApp> with WidgetsBindingObserver {
     _quickAddController.dispose();
     _removeInstallPromptListener?.call();
     _alertSub?.cancel();
+    _notificationService.dispose();
     super.dispose();
   }
 

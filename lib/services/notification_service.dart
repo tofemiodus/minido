@@ -9,20 +9,6 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../models/task_models.dart' hide Priority;
 import '../utils/minido_helpers.dart';
-// ─── Alert event (Layer A stream) ───────────────────────────────────────────
-
-class AlertEvent {
-  const AlertEvent({
-    required this.taskId,
-    required this.title,
-    required this.dueAt,
-  });
-  final String taskId;
-  final String title;
-  final DateTime dueAt;
-}
-
-// ─── NotificationService ─────────────────────────────────────────────────────
 
 // ─── Alert event (Layer A stream) ───────────────────────────────────────────
 
@@ -232,17 +218,6 @@ class NotificationService {
     } catch (e) {
       debugPrint('Could not show instant notification: $e');
     }
-
-    // Sound + haptic feedback (best-effort on all platforms).
-    try {
-      SystemSound.play(SystemSoundType.alert);
-    } catch (_) {}
-    try {
-      HapticFeedback.heavyImpact();
-    } catch (_) {}
-
-    // Emit alert event so the UI can show a banner.
-    _alertController.add(AlertEvent(taskId: taskId, title: title, dueAt: dueAt));
   }
 
   // ── Sync tasks (Layer A + Layer B) ───────────────────────────────────────
